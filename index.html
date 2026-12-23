@@ -45,6 +45,8 @@ h2{font-size:.95rem;margin:16px 0 4px}
 .minus b{color:var(--minus)}
 footer{padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));color:var(--mute);font-size:.82rem;text-align:center}
 input[type=date]{display:block;min-width:0;text-align:right}
+.dmy{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:6px}
+.dmy select{padding:0 4px}
 </style>
 </head>
 <body>
@@ -76,12 +78,12 @@ input[type=date]{display:block;min-width:0;text-align:right}
 </section>
 <section style="grid-column:1/-1"><h1>العلاوة والترفيع</h1><form id="dates">
 <div style="display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin-top:12px">
-<div class="field"><span>تاريخ آخر علاوة</span><input type="date" id="lastRaise" aria-label="تاريخ آخر علاوة"></div>
-<div class="field"><span>تاريخ الحصول على الدرجة الحالية</span><input type="date" id="gradeDate" aria-label="تاريخ الدرجة الحالية"></div>
+<div class="field"><span>تاريخ آخر علاوة</span><div class="dmy" data-date="lastRaise"></div><input type="hidden" id="lastRaise"></div>
+<div class="field"><span>تاريخ الحصول على الدرجة الحالية</span><div class="dmy" data-date="gradeDate"></div><input type="hidden" id="gradeDate"></div>
 <div class="field"><span>أشهر القدم (كتب الشكر)</span><input type="number" id="bonus" min="0" max="36" value="0" aria-label="أشهر القدم"></div>
 </div></form><div id="future" aria-live="polite"></div></section>
 </main>
-<footer><p id="warn" hidden style="color:var(--minus)">تعذر تحميل ملف config.js، وتُستخدم القيم الأساسية.</p>نتيجة تقديرية. ضريبة الدخل مبلغ ثابت <span id="tax"></span> دينار. موعد العلاوة والترفيع تقديري ويخضع لقرار الدائرة.<br>آخر تحديث: <span id="updated"></span><br><strong dir="ltr">Designed by Eng. Ahmed Hakim</strong><br><a href="tel:07815900387" dir="ltr" style="color:inherit">07815900387</a></footer>
+<footer><p id="warn" hidden style="color:var(--minus)">تعذر تحميل ملف config.js، وتُستخدم القيم الأساسية.</p>نتيجة تقديرية. ضريبة الدخل مبلغ ثابت <span id="tax"></span> دينار. موعد العلاوة والترفيع تقديري ويخضع لقرار الدائرة.<br>آخر تحديث: <span id="updated"></span> · الإصدار 4<br><strong dir="ltr">Designed by Eng. Ahmed Hakim</strong><br><a href="tel:07815900387" dir="ltr" style="color:inherit">07815900387</a></footer>
 <script src="config.js"></script>
 <script>
 // قيم احتياطية إذا تعذر تحميل config.js
@@ -163,7 +165,18 @@ function calc(){
   future(now,g,st);
 }
 $('dates').addEventListener('input',calc);$('dates').addEventListener('change',calc);
-document.querySelectorAll('input[type=date]').forEach(i=>i.addEventListener('click',()=>{try{i.showPicker()}catch(e){}}));
+// قوائم اليوم والشهر والسنة بدل التقويم
+const pad=v=>String(v).padStart(2,'0');
+const opts=(label,from,to)=>`<option value="">${label}</option>`+Array.from({length:Math.abs(to-from)+1},(_,k)=>{const v=from<to?from+k:from-k;return `<option value="${v}">${v}</option>`}).join('');
+document.querySelectorAll('[data-date]').forEach(box=>{
+  const yr=new Date().getFullYear();
+  box.innerHTML=`<select aria-label="اليوم">${opts('اليوم',1,31)}</select><select aria-label="الشهر">${opts('الشهر',1,12)}</select><select aria-label="السنة">${opts('السنة',yr,yr-30)}</select>`;
+  const [d,m,y]=box.querySelectorAll('select');
+  box.addEventListener('change',()=>{
+    $(box.dataset.date).value=d.value&&m.value&&y.value?`${y.value}-${pad(m.value)}-${pad(d.value)}`:'';
+    calc();
+  });
+});
 $('dates').addEventListener('submit',e=>e.preventDefault());
 $('form').addEventListener('input',calc);
 $('form').addEventListener('submit',e=>e.preventDefault());
