@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حاسبة الرواتب العراقية</title>
+<meta name="claude:search" content="حاسبة تقديرية لراتب موظف الدولة في العراق. يختار المستخدم الدرجة والمرحلة والشهادة والحالة الاجتماعية، فتظهر المخصصات والاستقطاعات وصافي الراتب على شكل قسيمة راتب. Iraqi salary calculator.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e8eef0;--card:#fff;--ink:#14313a;--mute:#5b7077;--line:#c9d5d9;--accent:#0d6b6e;--on:#fff;--minus:#a63a2b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1c21;--card:#172a31;--ink:#e4eef0;--mute:#9bb0b6;--line:#304950;--accent:#5cc0bd;--on:#08201f;--minus:#f09a8c;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e1c21;--card:#172a31;--ink:#e4eef0;--mute:#9bb0b6;--line:#304950;--accent:#5cc0bd;--on:#08201f;--minus:#f09a8c;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif;padding:20px}
+main{max-width:860px;margin:auto;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start}
+h1{grid-column:1/-1;font-size:1.7rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+label{display:block;margin-bottom:12px;color:var(--mute);font-size:.9rem}
+select,input[type=number]{display:block;width:100%;margin-top:4px;padding:9px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px}
+.check{display:flex;gap:8px;align-items:center;color:var(--ink)}
+:focus-visible{outline:3px solid var(--accent)}
+h2{font-size:1rem;margin:10px 0 4px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dashed var(--line);font-variant-numeric:tabular-nums}
+.minus b{color:var(--minus)}
+.net{margin-top:16px;background:var(--accent);color:var(--on);border-radius:8px;padding:14px;text-align:center}
+.net strong{display:block;font-size:2.1rem}
+p.note{grid-column:1/-1;color:var(--mute);font-size:.85rem}
+</style>
+</head>
+<body>
+<main>
+<h1>حاسبة الرواتب العراقية</h1>
+<section id="form">
+<label>الدرجة الوظيفية<select id="grade"></select></label>
+<label>المرحلة<select id="stage"></select></label>
+<label>الشهادة<select id="cert">
+<option value="0">دون الإعدادية</option><option value="25">إعدادية</option><option value="35">دبلوم</option><option value="45" selected>بكالوريوس</option><option value="55">دبلوم عالي</option><option value="75">ماجستير</option><option value="100">دكتوراه</option></select></label>
+<label>نسبة الخطورة (%)<input type="number" id="risk" min="0" max="100" step="any" inputmode="decimal" value="0"></label>
+<label>الحالة الزوجية<select id="married"><option value="0">أعزب</option><option value="1" selected>متزوج</option></select></label>
+<label>عدد الأطفال (يُحتسب لغاية 4)<input type="number" id="kids" min="0" max="4" value="2"></label>
+<label class="check"><input type="checkbox" id="transport" checked>يستحق مخصصات النقل</label>
+</section>
+<section aria-live="polite">
+<h2>الاستحقاقات (دينار)</h2><div id="plus"></div>
+<h2>الاستقطاعات (دينار)</h2><div id="minus" class="minus"></div>
+<div class="net">صافي الراتب<strong id="net"></strong>دينار عراقي</div>
+</section>
+<p class="note">نتيجة تقديرية للتجربة. ضريبة الدخل مبلغ ثابت قدره 2,096 دينار. مخصصات المنصب والحرفة وغيرها من المخصصات الخاصة غير مشمولة.</p>
+</main>
+<script>
+const SCALE=[[910000,20000],[723000,17000],[600000,10000],[509000,8000],[429000,6000],[362000,6000],[296000,6000],[260000,3000],[210000,3000],[170000,3000]];
+const $=id=>document.getElementById(id);
+for(let i=1;i<=10;i++)$('grade').add(new Option('الدرجة '+i,i,i===7,i===7));
+for(let i=1;i<=11;i++)$('stage').add(new Option('المرحلة '+i,i));
+const rows=list=>list.map(([n,v])=>`<div class="row"><span>${n}</span><b>${v.toLocaleString('en-US')}</b></div>`).join('');
+function calc(){
+  const [start,step]=SCALE[$('grade').value-1];
+  const basic=start+($('stage').value-1)*step;
+  const kids=Math.min(4,Math.max(0,Math.floor(+$('kids').value||0)));
+  const plus=[['الراتب الاسمي',basic],['مخصصات الشهادة',Math.round(basic*$('cert').value/100)],['مخصصات الخطورة',Math.round(basic*Math.min(100,Math.max(0,+$('risk').value||0))/100)],['مخصصات الزوجية',+$('married').value*50000],['مخصصات الأطفال',kids*10000],['مخصصات النقل',$('transport').checked?20000:0]];
+  const minus=[['التقاعد (10%)',Math.round(basic*.10)],['الرعاية الاجتماعية (0.25%)',Math.round(basic*.0025)],['ضريبة الدخل',2096]];
+  const sum=a=>a.reduce((t,r)=>t+r[1],0);
+  $('plus').innerHTML=rows(plus);
+  $('minus').innerHTML=rows(minus);
+  $('net').textContent=(sum(plus)-sum(minus)).toLocaleString('en-US');
+}
+$('form').addEventListener('input',calc);
+calc();
+</script>
+</body>
+</html>
