@@ -44,6 +44,7 @@ h2{font-size:.95rem;margin:16px 0 4px}
 .row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 .minus b{color:var(--minus)}
 footer{padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));color:var(--mute);font-size:.82rem;text-align:center}
+input[type=date]{display:block;min-width:0;text-align:right}
 </style>
 </head>
 <body>
@@ -74,21 +75,46 @@ footer{padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));color:var(
 <h2>الاستقطاعات</h2><div id="minus" class="minus"></div>
 </section>
 <section style="grid-column:1/-1"><h1>العلاوة والترفيع</h1><form id="dates">
-<div class="chips" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:12px">
+<div style="display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin-top:12px">
 <div class="field"><span>تاريخ آخر علاوة</span><input type="date" id="lastRaise" aria-label="تاريخ آخر علاوة"></div>
 <div class="field"><span>تاريخ الحصول على الدرجة الحالية</span><input type="date" id="gradeDate" aria-label="تاريخ الدرجة الحالية"></div>
 <div class="field"><span>أشهر القدم (كتب الشكر)</span><input type="number" id="bonus" min="0" max="36" value="0" aria-label="أشهر القدم"></div>
 </div></form><div id="future" aria-live="polite"></div></section>
 </main>
-<footer>نتيجة تقديرية. ضريبة الدخل مبلغ ثابت <span id="tax"></span> دينار. موعد العلاوة والترفيع تقديري ويخضع لقرار الدائرة.<br>آخر تحديث: <span id="updated"></span><br><strong dir="ltr">Designed by Eng. Ahmed Hakim</strong><br><a href="tel:07815900387" dir="ltr" style="color:inherit">07815900387</a></footer>
+<footer><p id="warn" hidden style="color:var(--minus)">تعذر تحميل ملف config.js، وتُستخدم القيم الأساسية.</p>نتيجة تقديرية. ضريبة الدخل مبلغ ثابت <span id="tax"></span> دينار. موعد العلاوة والترفيع تقديري ويخضع لقرار الدائرة.<br>آخر تحديث: <span id="updated"></span><br><strong dir="ltr">Designed by Eng. Ahmed Hakim</strong><br><a href="tel:07815900387" dir="ltr" style="color:inherit">07815900387</a></footer>
 <script src="config.js"></script>
 <script>
-const C=window.CONFIG;
+// قيم احتياطية إذا تعذر تحميل config.js
+const C=window.CONFIG ||  {
+  
+  scale: [
+    [1, 910000, 20000, 0],
+    [2, 723000, 17000, 5],
+    [3, 600000, 10000, 5],
+    [4, 509000,  8000, 5],
+    [5, 429000,  6000, 5],
+    [6, 362000,  6000, 4],
+    [7, 296000,  6000, 4],
+    [8, 260000,  3000, 4],
+    [9, 210000,  3000, 4],
+    [10, 170000, 3000, 4]
+  ],
+  stages: 11,
+  
+  certificates: [["دون الإعدادية",0],["إعدادية",25],["دبلوم",35],["بكالوريوس",45],["دبلوم عالي",55],["ماجستير",75],["دكتوراه",100]],
+  married: 50000,
+  perChild: 10000,
+  maxChildren: 4,
+  transport: 20000,
+  pensionPercent: 10,
+  socialCarePercent: 0.25,
+  incomeTax: 2096
+};
 const $=id=>document.getElementById(id);
 C.scale.forEach(([g])=>$('grade').add(new Option('الدرجة '+g,g,g===7,g===7)));
 for(let i=1;i<=C.stages;i++)$('stage').add(new Option('المرحلة '+i,i));
 $('cert').innerHTML=C.certificates.map(([n,v])=>`<label><input type="radio" name="cert" value="${v}" ${v===45?'checked':''}><span>${n}</span></label>`).join('');
-$('kids').max=C.maxChildren;$('tax').textContent=C.incomeTax.toLocaleString('en-US');
+$('warn').hidden=!!window.CONFIG;$('kids').max=C.maxChildren;$('tax').textContent=C.incomeTax.toLocaleString('en-US');
 const clamp=(v,max)=>Math.min(max,Math.max(0,+v||0));
 const fmt=v=>v.toLocaleString('en-US');
 const rows=a=>a.map(([n,v])=>`<div class="row"><span>${n}</span><b>${fmt(v)}</b></div>`).join('');
@@ -136,7 +162,8 @@ function calc(){
   $('net').textContent=fmt(now.net);
   future(now,g,st);
 }
-$('dates').addEventListener('input',calc);
+$('dates').addEventListener('input',calc);$('dates').addEventListener('change',calc);
+document.querySelectorAll('input[type=date]').forEach(i=>i.addEventListener('click',()=>{try{i.showPicker()}catch(e){}}));
 $('dates').addEventListener('submit',e=>e.preventDefault());
 $('form').addEventListener('input',calc);
 $('form').addEventListener('submit',e=>e.preventDefault());
