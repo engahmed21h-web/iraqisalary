@@ -25,7 +25,7 @@ section{background:var(--card);border-radius:16px;padding:20px;box-shadow:0 8px 
 .field{margin-bottom:16px;border:0;padding:0;min-width:0}
 .field>span,legend{display:block;font-size:.88rem;font-weight:600;color:var(--mute);margin-bottom:6px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-select,input[type=number]{width:100%;height:48px;padding:0 12px;font:inherit;color:var(--ink);background:var(--soft);border:1.5px solid var(--line);border-radius:10px}
+select,input[type=number],input[type=date]{width:100%;height:48px;padding:0 12px;font:inherit;color:var(--ink);background:var(--soft);border:1.5px solid var(--line);border-radius:10px}
 .chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
 .chips label{position:relative}
 .chips input{position:absolute;opacity:0}
@@ -73,45 +73,91 @@ footer{padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));color:var(
 <h2>الاستحقاقات</h2><div id="plus"></div>
 <h2>الاستقطاعات</h2><div id="minus" class="minus"></div>
 </section>
+<section style="grid-column:1/-1"><h1>العلاوة والترفيع</h1><form id="dates">
+<div class="chips" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:12px">
+<div class="field"><span>تاريخ آخر علاوة</span><input type="date" id="lastRaise" aria-label="تاريخ آخر علاوة"></div>
+<div class="field"><span>تاريخ الحصول على الدرجة الحالية</span><input type="date" id="gradeDate" aria-label="تاريخ الدرجة الحالية"></div>
+<div class="field"><span>أشهر القدم (كتب الشكر)</span><input type="number" id="bonus" min="0" max="36" value="0" aria-label="أشهر القدم"></div>
+</div></form><div id="future" aria-live="polite"></div></section>
 </main>
-<footer>نتيجة تقديرية. ضريبة الدخل مبلغ ثابت 2,096 دينار.<br>آخر تحديث: <span id="updated"></span><br><strong dir="ltr">Designed by Eng. Ahmed Hakim</strong><br><a href="tel:07815900387" dir="ltr" style="color:inherit">07815900387</a></footer>
+<footer>نتيجة تقديرية. ضريبة الدخل مبلغ ثابت <span id="tax"></span> دينار. موعد العلاوة والترفيع تقديري ويخضع لقرار الدائرة.<br>آخر تحديث: <span id="updated"></span><br><strong dir="ltr">Designed by Eng. Ahmed Hakim</strong><br><a href="tel:07815900387" dir="ltr" style="color:inherit">07815900387</a></footer>
+<script src="config.js"></script>
 <script>
-const SCALE=[[910000,20000],[723000,17000],[600000,10000],[509000,8000],[429000,6000],[362000,6000],[296000,6000],[260000,3000],[210000,3000],[170000,3000]];
+const C=window.CONFIG;
 const $=id=>document.getElementById(id);
-for(let i=1;i<=10;i++)$('grade').add(new Option('الدرجة '+i,i,i===7,i===7));
-for(let i=1;i<=11;i++)$('stage').add(new Option('المرحلة '+i,i));
-$('cert').innerHTML=[['دون الإعدادية',0],['إعدادية',25],['دبلوم',35],['بكالوريوس',45],['دبلوم عالي',55],['ماجستير',75],['دكتوراه',100]].map(([n,v])=>`<label><input type="radio" name="cert" value="${v}" ${v===45?'checked':''}><span>${n}</span></label>`).join('');
+C.scale.forEach(([g])=>$('grade').add(new Option('الدرجة '+g,g,g===7,g===7)));
+for(let i=1;i<=C.stages;i++)$('stage').add(new Option('المرحلة '+i,i));
+$('cert').innerHTML=C.certificates.map(([n,v])=>`<label><input type="radio" name="cert" value="${v}" ${v===45?'checked':''}><span>${n}</span></label>`).join('');
+$('kids').max=C.maxChildren;$('tax').textContent=C.incomeTax.toLocaleString('en-US');
 const clamp=(v,max)=>Math.min(max,Math.max(0,+v||0));
 const fmt=v=>v.toLocaleString('en-US');
 const rows=a=>a.map(([n,v])=>`<div class="row"><span>${n}</span><b>${fmt(v)}</b></div>`).join('');
-function calc(){
-  const f=$('form').elements,[start,step]=SCALE[$('grade').value-1];
-  const basic=start+($('stage').value-1)*step;
-  const plus=[['الراتب الاسمي',basic],['مخصصات الشهادة',Math.round(basic*f.cert.value/100)],['مخصصات الخطورة',Math.round(basic*clamp($('risk').value,100)/100)],['مخصصات الزوجية',f.married.value*50000],['مخصصات الأطفال',Math.floor(clamp($('kids').value,4))*10000],['مخصصات النقل',$('transport').checked?20000:0]];
-  const minus=[['التقاعد (10%)',Math.round(basic*.10)],['الرعاية الاجتماعية (0.25%)',Math.round(basic*.0025)],['ضريبة الدخل',2096]];
-  const sum=a=>a.reduce((t,r)=>t+r[1],0);
-  $('plus').innerHTML=rows(plus);$('minus').innerHTML=rows(minus);
-  $('net').textContent=fmt(sum(plus)-sum(minus));
+const row=g=>C.scale.find(r=>r[0]===g);
+const salary=(g,st)=>row(g)[1]+(st-1)*row(g)[2];
+const sum=a=>a.reduce((t,r)=>t+r[1],0);
+function compute(g,st){
+  const f=$('form').elements,basic=salary(g,st),pct=p=>Math.round(basic*p/100);
+  const plus=[['الراتب الاسمي',basic],['مخصصات الشهادة',pct(f.cert.value)],['مخصصات الخطورة',pct(clamp($('risk').value,100))],['مخصصات الزوجية',f.married.value*C.married],['مخصصات الأطفال',Math.floor(clamp($('kids').value,C.maxChildren))*C.perChild],['مخصصات النقل',$('transport').checked?C.transport:0]];
+  const minus=[[`التقاعد (${C.pensionPercent}%)`,pct(C.pensionPercent)],[`الرعاية الاجتماعية (${C.socialCarePercent}%)`,pct(C.socialCarePercent)],['ضريبة الدخل',C.incomeTax]];
+  return {plus,minus,basic,net:sum(plus)-sum(minus)};
 }
+function addMonths(text,m){
+  const [y,mo,d]=text.split('-').map(Number);
+  const last=new Date(y,mo+m,0).getDate();
+  return new Date(y,mo-1+m,Math.min(d,last));
+}
+const day=d=>d.toLocaleDateString('en-GB');
+function card(title,date,g,st,now){
+  const n=compute(g,st),due=date<=new Date()?' (مستحق)':'';
+  return `<h2>${title}: ${day(date)}${due}</h2>`+rows([['الدرجة',g],['المرحلة',st],['الراتب الاسمي',n.basic],['صافي الراتب',n.net],['الزيادة في الصافي',n.net-now.net]]);
+}
+function future(now,g,st){
+  const bonus=Math.floor(clamp($('bonus').value,36)),lr=$('lastRaise').value,gd=$('gradeDate').value,years=row(g)[3];
+  let out='';
+  if(lr) out+= st<C.stages ? card('العلاوة القادمة',addMonths(lr,12-bonus),g,st+1,now) : '<h2>وصلت إلى آخر مرحلة في هذه الدرجة.</h2>';
+  if(gd){
+    if(!years) out+='<h2>لا يوجد ترفيع أعلى من هذه الدرجة في السلم.</h2>';
+    else{
+      const date=addMonths(gd,years*12-bonus);
+      // العلاوات المستحقة حتى موعد الترفيع
+      let at=st;
+      if(lr) for(let k=1;addMonths(lr,12*k-bonus)<=date&&at<C.stages;k++) at++;
+      // المادة 8: أول مرحلة في الدرجة الأعلى يزيد راتبها على الراتب الحالي
+      let ns=1;
+      while(ns<C.stages&&salary(g-1,ns)<=salary(g,at))ns++;
+      out+=card('موعد الترفيع',date,g-1,ns,now);
+    }
+  }
+  $('future').innerHTML=out||'<p>أدخل التواريخ لعرض موعد العلاوة والترفيع والراتب بعدهما.</p>';
+}
+function calc(){
+  const g=+$('grade').value,st=+$('stage').value,now=compute(g,st);
+  $('plus').innerHTML=rows(now.plus);$('minus').innerHTML=rows(now.minus);
+  $('net').textContent=fmt(now.net);
+  future(now,g,st);
+}
+$('dates').addEventListener('input',calc);
+$('dates').addEventListener('submit',e=>e.preventDefault());
 $('form').addEventListener('input',calc);
 $('form').addEventListener('submit',e=>e.preventDefault());
 $('form').addEventListener('reset',()=>setTimeout(calc));
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{$('kids').value=clamp(+$('kids').value+ +b.dataset.d,4);calc()});
 calc();
-const d=new Date(document.lastModified);
-$('updated').textContent=d.toLocaleDateString('en-GB');
 // تحديث تلقائي عند رفع نسخة جديدة
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
 let seen;
 async function check(){
   try{
-    const r=await fetch('index.html',{cache:'no-store'});
-    if(!r.ok)return;
-    const t=await r.text();
+    const rs=await Promise.all(['index.html','config.js'].map(u=>fetch(u,{cache:'no-store'})));
+    if(rs.some(r=>!r.ok))return;
+    const t=(await Promise.all(rs.map(r=>r.text()))).join('');
     if(seen&&t!==seen)location.reload();
     seen=t;
+    const m=Math.max(...rs.map(r=>Date.parse(r.headers.get('last-modified'))||0));
+    if(m)$('updated').textContent=day(new Date(m));
   }catch(e){}
 }
+$('updated').textContent=new Date(document.lastModified).toLocaleDateString('en-GB');
 check();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 </script>
