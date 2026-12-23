@@ -47,6 +47,10 @@ footer{padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));color:var(
 input[type=date]{display:block;min-width:0;text-align:right}
 .dmy{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:6px}
 .dmy select{padding:0 4px}
+#panel input,#panel select{width:100%;min-width:0;height:42px;padding:0 8px;font:inherit;color:var(--ink);background:var(--soft);border:1.5px solid var(--line);border-radius:8px}
+.g{display:grid;gap:6px;margin-bottom:6px;align-items:center;grid-template-columns:repeat(4,minmax(0,1fr))}
+.x{display:grid;gap:6px;margin-bottom:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#panel button{padding:0 14px;margin:8px 0 0 6px}
 </style>
 </head>
 <body>
@@ -82,12 +86,14 @@ input[type=date]{display:block;min-width:0;text-align:right}
 <div class="field"><span>تاريخ الحصول على الدرجة الحالية</span><div class="dmy" data-date="gradeDate"></div><input type="hidden" id="gradeDate"></div>
 <div class="field"><span>أشهر القدم (كتب الشكر)</span><input type="number" id="bonus" min="0" max="36" value="0" aria-label="أشهر القدم"></div>
 </div></form><div id="future" aria-live="polite"></div></section>
+<section style="grid-column:1/-1"><details id="settings"><summary style="cursor:pointer;font-weight:700;font-size:1.1rem">⚙️ الإعدادات: تعديل الأرقام وإضافة بنود</summary>
+<p id="custom" hidden style="color:var(--minus)">تُستخدم الآن إعداداتك المحفوظة على هذا الجهاز.</p><div id="panel"></div></details></section>
 </main>
-<footer><p id="warn" hidden style="color:var(--minus)">تعذر تحميل ملف config.js، وتُستخدم القيم الأساسية.</p>نتيجة تقديرية. ضريبة الدخل مبلغ ثابت <span id="tax"></span> دينار. موعد العلاوة والترفيع تقديري ويخضع لقرار الدائرة.<br>آخر تحديث: <span id="updated"></span> · الإصدار 4<br><strong dir="ltr">Designed by Eng. Ahmed Hakim</strong><br><a href="tel:07815900387" dir="ltr" style="color:inherit">07815900387</a></footer>
+<footer><p id="warn" hidden style="color:var(--minus)">تعذر تحميل ملف config.js، وتُستخدم القيم الأساسية.</p>نتيجة تقديرية. ضريبة الدخل مبلغ ثابت <span id="tax"></span> دينار. موعد العلاوة والترفيع تقديري ويخضع لقرار الدائرة.<br>آخر تحديث: <span id="updated"></span> · الإصدار 5<br><strong dir="ltr">Designed by Eng. Ahmed Hakim</strong><br><a href="tel:07815900387" dir="ltr" style="color:inherit">07815900387</a></footer>
 <script src="config.js"></script>
 <script>
 // قيم احتياطية إذا تعذر تحميل config.js
-const C=window.CONFIG ||  {
+const BASE=window.CONFIG ||  {
   
   scale: [
     [1, 910000, 20000, 0],
@@ -112,6 +118,8 @@ const C=window.CONFIG ||  {
   socialCarePercent: 0.25,
   incomeTax: 2096
 };
+let saved=null;try{saved=JSON.parse(localStorage.getItem('salarySettings'))}catch(e){}
+const C={...BASE,...saved};C.extras=C.extras||[];
 const $=id=>document.getElementById(id);
 C.scale.forEach(([g])=>$('grade').add(new Option('الدرجة '+g,g,g===7,g===7)));
 for(let i=1;i<=C.stages;i++)$('stage').add(new Option('المرحلة '+i,i));
@@ -120,6 +128,7 @@ $('warn').hidden=!!window.CONFIG;$('kids').max=C.maxChildren;$('tax').textConten
 const clamp=(v,max)=>Math.min(max,Math.max(0,+v||0));
 const fmt=v=>v.toLocaleString('en-US');
 const rows=a=>a.map(([n,v])=>`<div class="row"><span>${n}</span><b>${fmt(v)}</b></div>`).join('');
+const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const row=g=>C.scale.find(r=>r[0]===g);
 const salary=(g,st)=>row(g)[1]+(st-1)*row(g)[2];
 const sum=a=>a.reduce((t,r)=>t+r[1],0);
@@ -127,6 +136,7 @@ function compute(g,st){
   const f=$('form').elements,basic=salary(g,st),pct=p=>Math.round(basic*p/100);
   const plus=[['الراتب الاسمي',basic],['مخصصات الشهادة',pct(f.cert.value)],['مخصصات الخطورة',pct(clamp($('risk').value,100))],['مخصصات الزوجية',f.married.value*C.married],['مخصصات الأطفال',Math.floor(clamp($('kids').value,C.maxChildren))*C.perChild],['مخصصات النقل',$('transport').checked?C.transport:0]];
   const minus=[[`التقاعد (${C.pensionPercent}%)`,pct(C.pensionPercent)],[`الرعاية الاجتماعية (${C.socialCarePercent}%)`,pct(C.socialCarePercent)],['ضريبة الدخل',C.incomeTax]];
+  C.extras.forEach(x=>(x.type==='minus'?minus:plus).push([esc(x.name),x.unit==='pct'?pct(x.value):x.value]));
   return {plus,minus,basic,net:sum(plus)-sum(minus)};
 }
 function addMonths(text,m){
@@ -183,6 +193,40 @@ $('form').addEventListener('submit',e=>e.preventDefault());
 $('form').addEventListener('reset',()=>setTimeout(calc));
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{$('kids').value=clamp(+$('kids').value+ +b.dataset.d,4);calc()});
 calc();
+// لوحة الإعدادات
+const num=(v,attr)=>`<input type="number" step="any" min="0" value="${v}" ${attr}>`;
+const FIELDS=[['married','الزوجية (دينار)'],['perChild','لكل طفل'],['maxChildren','أقصى عدد أطفال'],['transport','النقل'],['pensionPercent','التقاعد %'],['socialCarePercent','الرعاية الاجتماعية %'],['incomeTax','ضريبة الدخل']];
+const extraRow=(x={name:'',type:'plus',value:0,unit:'fixed'})=>{
+  const o=(v,t,c)=>`<option value="${v}" ${v===c?'selected':''}>${t}</option>`;
+  return `<div class="x"><input data-k="name" placeholder="اسم البند" value="${esc(x.name)}"><select data-k="type">${o('plus','استحقاق',x.type)}${o('minus','استقطاع',x.type)}</select>${num(x.value,'data-k="value" aria-label="القيمة"')}<select data-k="unit">${o('fixed','مبلغ ثابت',x.unit)}${o('pct','% من الاسمي',x.unit)}</select><button type="button" data-del>حذف</button></div>`;
+};
+$('panel').innerHTML='<h2>بنود إضافية</h2><div id="extras">'+C.extras.map(extraRow).join('')+'</div><button type="button" id="add">+ إضافة بند</button>'
+ +'<h2>المبالغ والنسب</h2>'+FIELDS.map(([k,t])=>`<label class="field"><span>${t}</span>${num(C[k],`data-f="${k}"`)}</label>`).join('')
+ +'<h2>نسب الشهادات %</h2>'+C.certificates.map(([n,v],i)=>`<label class="field"><span>${n}</span>${num(v,`data-c="${i}"`)}</label>`).join('')
+ +'<h2>سلم الرواتب</h2><div class="g"><b>الدرجة</b><b>المرحلة 1</b><b>العلاوة</b><b>سنوات الترفيع</b></div>'
+ +C.scale.map((r,i)=>`<div class="g"><span>${r[0]}</span>${[1,2,3].map(c=>num(r[c],`data-s="${i}-${c}" aria-label="الدرجة ${r[0]}"`)).join('')}</div>`).join('')
+ +'<button type="button" id="save">حفظ</button><button type="button" id="restore">استرجاع الأصلية</button><button type="button" id="export">تنزيل config.js</button>';
+function read(){
+  const n=JSON.parse(JSON.stringify(C)),all=q=>$('panel').querySelectorAll(q),val=e=>Math.max(0,+e.value||0);
+  all('[data-f]').forEach(e=>n[e.dataset.f]=val(e));
+  all('[data-c]').forEach(e=>n.certificates[e.dataset.c][1]=val(e));
+  all('[data-s]').forEach(e=>{const [i,c]=e.dataset.s.split('-');n.scale[i][c]=val(e)});
+  n.extras=[...all('.x')].map(r=>{const g=k=>r.querySelector(`[data-k=${k}]`);return {name:g('name').value.trim(),type:g('type').value,value:val(g('value')),unit:g('unit').value}}).filter(x=>x.name);
+  return n;
+}
+$('custom').hidden=!saved;
+$('panel').addEventListener('click',e=>{
+  const t=e.target;
+  if(t.id==='add')$('extras').insertAdjacentHTML('beforeend',extraRow());
+  if(t.hasAttribute('data-del'))t.parentElement.remove();
+  if(t.id==='save')try{localStorage.setItem('salarySettings',JSON.stringify(read()));location.reload()}catch(err){t.textContent='تعذر الحفظ'}
+  if(t.id==='restore'){try{localStorage.removeItem('salarySettings')}catch(err){}location.reload()}
+  if(t.id==='export'){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob(['window.CONFIG = '+JSON.stringify(read(),null,2)+';\n'],{type:'text/javascript'}));
+    a.download='config.js';a.click();
+  }
+});
 // تحديث تلقائي عند رفع نسخة جديدة
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
 let seen;
